@@ -1,91 +1,39 @@
-<h1 align="center">Hi 👋, I'm Tark Patel</h1>
-<h3 align="center">AI Engineer · Edge AI · Local LLM · Home Automation</h3>
+**Title: How do you get Outlines (constrained JSON generation) to reliably extract 2-3 actions from a single command?**
 
-<br>
+Running a local Qwen3.5-4B behind Outlines for a voice-controlled smart home (lights/AC/fan control over MQTT). Single-zone, single-action commands work perfectly every time. The moment a sentence covers 2+ rooms with different instructions, extraction gets unreliable.
 
-🚀 **Currently building:** [Loft AI](https://github.com/pateltark) — a fully local AI home automation system running on a Hailo-10H edge accelerator with fine-tuned LLMs, MCP tool-use, and zero cloud dependencies.<br>
+My schema looks roughly like:
 
-🔍 **Open to collaborations:** LLM fine-tuning, AI Agents, RAG Systems, Edge AI, MLOps, and Agentic AI projects.<br>
+```python
+class Action(BaseModel):
+    device_type: Literal["light", "ac", "fan"]
+    zone_name: Optional[str] = None
+    scope: Literal["zone", "global"] = "zone"
+    action: Optional[Literal["on", "off"]] = None
+    brightness: Optional[int] = None
+    color_temp_value: Optional[int] = None
+    device_count: Optional[int] = None
 
-🌱 **Exploring:** Multimodal AI, agentic pipelines, advanced LLM architectures, and on-device inference optimization.<br>
+class ActionIntent(BaseModel):
+    actions: List[Action] = Field(min_length=1)
+    response_text: str
+```
 
-💡 **Ask me about:** LLMs, RAG, MCP, Edge AI (Hailo), LoRA fine-tuning, MLOps, MQTT, pgvector, local AI stacks.<br>
+Example input:
 
-⚡ **Fun fact:** MSc Chemistry → AI/ML Engineer — curiosity is the best career pivot. 😎<br>
+> "turn on lights in software room at 20% brightness and turn on entry zone lights at 100%"
 
----
+Expected: two `Action` objects, one per zone, each with its own `zone_name`. What I actually get back is inconsistent — sometimes only one `Action` with every field null, sometimes the second clause just disappears from the array, sometimes `zone_name` is left empty and `scope` flips to `global` for no reason, which is worse because then it fans out to every room in the house.
 
-## 🌐 Socials
+I've beefed up the few-shot examples in the prompt for multi-zone cases and bumped `max_tokens`, and it helps a little but it's still noticeably less reliable than the single-zone case.
 
-[![Portfolio](https://img.shields.io/badge/Portfolio-FF5733?style=flat-square&logo=google-chrome&logoColor=white)](https://pateltark.github.io/)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://linkedin.com/in/tark-patel)
-[![Kaggle](https://img.shields.io/badge/Kaggle-20BEFF?style=flat-square&logo=kaggle&logoColor=white)](https://kaggle.com/tark01)
+My working theory is that this is a constrained-decoding thing — the grammar forces the model to commit token-by-token as it builds the JSON, so there's no room for it to "plan" the array contents before starting to fill in objects, which is exactly what a multi-object list needs. But I don't actually know if that's right or if I'm just prompting badly.
 
----
+Questions for people who've done more with Outlines:
 
-## 💻 Tech Stack
+1. Is there a known pattern in Outlines for reliably generating **variable-length lists of similar structured objects**, or is it just inherently weaker at this than single-object extraction?
+2. Has anyone had success just looping — extracting one `Action` per detected zone/clause with N separate single-object calls instead of one multi-object call — versus fighting it as one generation?
+3. Is there an Outlines-specific decoding strategy (e.g. different sampler settings, a different generation function/mode) that helps with list-of-structs reliability specifically, or is this purely a "how you structure the calls" problem?
+4. For those running small (~4B) local models specifically — does list extraction reliability get meaningfully better on bigger models, or is this a schema-design problem regardless of model size?
 
-🛠️ Development
-
-<p align="left">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=python,pytorch,tensorflow,sklearn,opencv,anaconda,fastapi,flask,streamlit,bash,git,vscode,figma&theme=dark" />
-  </a>
-  &nbsp;
-  <img src="https://img.shields.io/badge/HuggingFace-%23FFD21E.svg?style=flat-square&logo=huggingface&logoColor=black" height="48"/>
-  <img src="https://img.shields.io/badge/ONNX-%23005CED.svg?style=flat-square&logo=onnx&logoColor=white" height="48"/>
-  <img src="https://img.shields.io/badge/MQTT-%23660066.svg?style=flat-square&logo=eclipsemosquitto&logoColor=white" height="48"/>
-  <img src="https://img.shields.io/badge/MLflow-%23d9ead3.svg?style=flat-square&logo=numpy&logoColor=blue" height="48"/>
-</p>
-🚀 Deployment
-
-<p align="left">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=docker,linux,postgres,redis,mysql,azure,gitlab, raspberrypi,github&theme=dark" />
-  </a>
-  &nbsp;
-  <img src="https://img.shields.io/badge/HuggingFace_Hub-%23FFD21E.svg?style=flat-square&logo=huggingface&logoColor=black" height="48"/>
-  <img src="https://img.shields.io/badge/pgvector-316192?style=flat-square&logo=postgresql&logoColor=white" height="48"/>
-</p>
----
-
-## 🔨 What I'm Building
-
-| Project | Stack | Status |
-|--------|-------|--------|
-| **Loft AI** — Local AI home automation on Hailo-10H | Qwen2, LoRA, MCP, MQTT, pgvector, Redis | 🟢 Active |
-| **LLM Fine-tuning Pipeline** — LoRA fine-tune on RTX 5060 Ti | HuggingFace, PEFT, TRL | 🟢 Active |
-| **MCP Tool-Use Agent** — Natural language → sensor queries | JSON-RPC 2.0, Python | 🟡 In Progress |
-
----
-
-## 📊 GitHub Stats
-
-<div align="center">
-
-![Tark's GitHub Stats](https://github-readme-stats.vercel.app/api?username=pateltark&show_icons=true&theme=nord&hide_border=true)
-![Top Languages](https://github-readme-stats.vercel.app/api/top-langs/?username=pateltark&layout=compact&theme=nord&hide_border=true)
-
-</div>
-
-<div align="center">
-
-![GitHub Streak](https://streak-stats.demolab.com?user=pateltark&theme=nord&hide_border=true)
-
-</div>
-
----
-
-## Code Cycle
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Face%20with%20Spiral%20Eyes.png" width="80" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Relieved%20Face.png" width="80" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Astonished%20Face.png" width="80" />
-</p>
-
-<p align="center">
-  <b>Broken System</b> &nbsp;&nbsp;&nbsp; <b>It's Working</b> &nbsp;&nbsp;&nbsp; <b>Don't Know How.</b>
-</p>
+Would appreciate any war stories or links to how others have structured multi-item extraction with Outlines (or other constrained-decoding libraries like guidance/lm-format-enforcer) if you've hit the same wall.
